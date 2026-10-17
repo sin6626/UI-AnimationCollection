@@ -30,12 +30,12 @@ const navLinks = computed<NavigationMenuItem[]>(() => [{
 
 <template>
   <div class="relative min-h-dvh">
-    <PlumGrowthBackground />
+    <PlumGrowthBackground class="plum-background" />
 
     <UContainer class="relative z-10 max-w-none! sm:border-x border-default pt-3 sm:pt-4">
-      <AppHeader :links="navLinks" />
+      <AppHeader data-enter-group :links="navLinks" />
 
-      <UMain>
+      <UMain data-enter-group>
         <UPage>
           <template #left>
             <UPageAside>
@@ -55,7 +55,7 @@ const navLinks = computed<NavigationMenuItem[]>(() => [{
         </UPage>
       </UMain>
 
-      <AppFooter />
+      <AppFooter data-enter-group />
     </UContainer>
   </div>
 </template>

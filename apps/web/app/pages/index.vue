@@ -1,12 +1,13 @@
 <script setup lang="ts">
 definePageMeta({
-  layout: false
+  layout: false,
+  landing: true
 })
 
 const isHovered = ref(false)
 const { t } = useI18n()
 const cursor = reactive({ x: 0, y: 0 })
-const { enter, pageRef, dividerRef } = useEnter()
+const { enter, pageRef } = useEnter()
 
 function updateCursor(event: MouseEvent) {
   const target = event.currentTarget as HTMLElement
@@ -29,7 +30,8 @@ function handleMouseLeave(event: MouseEvent) {
 <template>
   <div
     ref="pageRef"
-    class="relative min-h-screen w-full bg-[#282a30] text-neutral-800 flex flex-col justify-between"
+    data-landing-page
+    class="relative min-h-screen w-full text-neutral-800 flex flex-col justify-between"
   >
     <!-- 顶部留白缓冲区 -->
     <div class="h-4 sm:h-8" />
@@ -38,26 +40,25 @@ function handleMouseLeave(event: MouseEvent) {
     <main class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex-1 flex items-center justify-center py-6">
       <div class="relative w-full grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-16 items-center">
         <!-- 左侧个人名片区（1:1 平分） -->
-        <div class="w-full">
+        <div data-enter-group class="w-full">
           <ShoupingHomeLeft :enter="enter" />
         </div>
 
         <!-- 中间分割线：绝对定位居中，不占 Grid 轨道 -->
         <div
-          ref="dividerRef"
-          data-visit-divider
+          data-enter-group
           class="hidden lg:block absolute left-1/2 top-4 bottom-4 w-px -translate-x-1/2 bg-gradient-to-b from-transparent via-white/20 to-transparent pointer-events-none"
         />
 
         <!-- 右侧信息展板与导航区（1:1 平分） -->
-        <div class="w-full">
+        <div data-enter-group class="w-full">
           <ShoupingHomeRight :enter="enter" />
         </div>
       </div>
     </main>
 
     <!-- 底部区域：包含 Visit 按钮与版权信息 -->
-    <footer class="w-full flex flex-col items-center gap-3.5 pb-4 pt-2 text-center z-10">
+    <footer data-enter-group class="w-full flex flex-col items-center gap-3.5 pb-4 pt-2 text-center z-10">
       <!-- Visit 按钮：点击跳转首页，具备鼠标位置跟随弹簧水波纹动效 -->
       <UButton
         type="button"

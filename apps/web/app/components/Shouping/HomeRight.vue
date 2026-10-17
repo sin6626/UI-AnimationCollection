@@ -151,7 +151,6 @@ function goToPage(index: number) {
 
           <!-- LED 数码时钟 -->
           <span
-            :data-door-time="now.format('HH:mm:ss')"
             class="flex items-center text-3xl sm:text-4xl font-mono font-bold tracking-widest text-white my-1 tabular-nums"
           >
             <NumberFlow :value="hours" :format="{ minimumIntegerDigits: 2 }" />

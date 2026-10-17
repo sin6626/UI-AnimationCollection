@@ -33,6 +33,7 @@
     "nuxt-auth-utils": "^0.5.30",
     "nuxt-og-image": "^6.7.0",
     "nuxt-studio": "1.7.0",
+    "postprocessing": "6.39.5",
     "tailwindcss": "^4.3.1",
     "three": "^0.185.1"
   },
