@@ -67,7 +67,100 @@ async function open(context, path = '/') {
   return page
 }
 
+async function watchHandoff(page) {
+  await page.evaluate(() => {
+    const targets = []
+    const samples = []
+    window.__handoff = { targets, samples }
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (frames, options) {
+      if (options?.duration === 1000 && Array.isArray(frames) && frames[0]?.filter === 'blur(10px)') {
+        targets.push({ element: this, landing: !!this.closest('[data-landing-page]') })
+      }
+      return animate.call(this, frames, options)
+    }
+    const opacity = (element) => {
+      if (!element) return 0
+      let value = 1
+      for (let current = element; current; current = current.parentElement) {
+        const style = getComputedStyle(current)
+        if (style.visibility === 'hidden' || style.display === 'none') return 0
+        value *= Number(style.opacity)
+      }
+      return value
+    }
+    const timer = setInterval(() => {
+      const phase = document.querySelector('[data-enter-phase]')?.dataset.enterPhase
+      const hasHome = !document.querySelector('[data-landing-page]') && !!document.querySelector('.herodescription')
+      if (phase === 'idle' || !hasHome) return
+      const title = document.querySelector('h1')
+      const list = document.querySelector('main a[href*="/ui/"]')
+      const description = document.querySelector('.herodescription')
+      samples.push({
+        phase, title: opacity(title), list: opacity(list), description: opacity(description),
+        fluid: opacity(document.querySelector('.landing-fluid')),
+        splitChars: description.querySelectorAll('div').length,
+        targetsConnected: targets.every(target => target.element.isConnected)
+      })
+    }, 40)
+    window.__stopHandoff = () => {
+      clearInterval(timer)
+      Element.prototype.animate = animate
+      return { targets: targets.map(target => ({ landing: target.landing, connected: target.element.isConnected })), samples }
+    }
+  })
+}
+
+async function checkHandoff(page, name, buttonName = '进入网站') {
+  await watchHandoff(page)
+  await page.getByRole('button', { name: buttonName, exact: true }).click()
+  await page.waitForURL('**/home')
+  await page.locator('.landing-fluid').waitFor({ state: 'detached' })
+  const evidence = await page.evaluate(() => window.__stopHandoff())
+  await writeFile(`${artifacts}/${name}.json`, JSON.stringify(evidence, null, 2))
+  assert.ok(evidence.targets.length > 0, `${name}: 确实执行内容入场`)
+  assert.ok(evidence.targets.every(target => !target.landing && target.connected), `${name}: 入场只绑定真实新页面，不能绑定旧首屏`)
+  assert.ok(evidence.samples.some(sample => sample.phase === 'entering' && sample.title > 0 && sample.title < 0.98), `${name}: 标题在过渡中逐渐显现`)
+  assert.ok(evidence.samples.some(sample => sample.phase === 'entering' && sample.list > 0 && sample.list < 0.98), `${name}: 实际作品列表在过渡中逐渐显现`)
+  assert.ok(evidence.samples.some(sample => sample.title > 0.1 && sample.fluid > 0.1), `${name}: 内容显现与流体退场有重叠`)
+  assert.ok(evidence.samples.every(sample => sample.splitChars === 0), `${name}: 首屏进入时不重复播放逐字动画`)
+  assert.ok(evidence.samples.filter(sample => sample.phase === 'entering').every(sample => sample.targetsConnected), `${name}: 入场期间动画元素保持挂载`)
+  assert.equal(await page.locator('[data-enter-phase]').getAttribute('data-enter-phase'), 'idle')
+  results.push({ check: name, pass: true })
+}
+
 try {
+  const first = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const firstPage = await open(first)
+  await firstPage.locator('.landing-fluid[data-state="ready"]').waitFor()
+  await checkHandoff(firstPage, 'first-entry')
+  await firstPage.locator('header a[aria-label="返回首屏"]').click()
+  await firstPage.locator('[data-landing-page]').waitFor()
+  await firstPage.locator('.landing-fluid[data-state="ready"]').waitFor()
+  await checkHandoff(firstPage, 'return-and-reenter')
+  await first.close()
+
+  const direct = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const directPage = await direct.newPage()
+  await directPage.goto(`${baseURL}/home`, { waitUntil: 'domcontentloaded' })
+  await directPage.waitForFunction(() => document.querySelector('.herodescription')?.querySelectorAll('div').length > 1)
+  assert.equal(await directPage.locator('.landing-fluid').count(), 0, '直接访问内页不挂载首屏流体')
+  assert.ok(await directPage.locator('h1').isVisible(), '直接访问保留页面原入场')
+  await direct.close()
+  results.push({ check: 'direct-home-keeps-own-animation', pass: true })
+
+  const delayed = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  let delayedLayout = 0
+  await delayed.route(url => url.pathname.endsWith('/layouts/default.vue'), async (route) => {
+    delayedLayout++
+    await new Promise(resolve => setTimeout(resolve, 1600))
+    await route.continue().catch(() => {})
+  })
+  const delayedPage = await open(delayed)
+  await checkHandoff(delayedPage, 'first-entry-slow-layout')
+  assert.ok(delayedLayout > 0, '确实拦截了首次加载的默认布局')
+  await delayed.close()
+
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   await instrument(context)
   let releaseHome
@@ -191,8 +284,7 @@ try {
   await phone.screenshot({ path: `${artifacts}/mobile-top.png` })
   await phone.getByRole('button', { name: '进入网站', exact: true }).scrollIntoViewIfNeeded()
   await phone.screenshot({ path: `${artifacts}/mobile.png` })
-  await phone.getByRole('button', { name: '进入网站', exact: true }).tap()
-  await phone.waitForURL('**/home')
+  await checkHandoff(phone, 'mobile-first-entry')
   await mobile.close()
   results.push({ check: 'mobile-scroll-and-navigation', pass: true })
 
@@ -205,11 +297,10 @@ try {
   })
   const plain = await open(fallback, '/en')
   await plain.locator('.landing-fluid[data-state="fallback"]').waitFor()
-  const enter = plain.getByRole('button', { name: /visit|enter/i }).last()
+  const enter = plain.getByRole('button', { name: 'Visit', exact: true })
   await enter.waitFor()
   await plain.screenshot({ path: `${artifacts}/fallback-en.png` })
-  await enter.click()
-  await plain.waitForURL('**/en/home')
+  await checkHandoff(plain, 'english-first-entry-without-webgl', 'Visit')
   await fallback.close()
   results.push({ check: 'no-webgl-english-navigation', pass: true })
   assert.equal(results.filter(result => result.error).length, 0, JSON.stringify(results.filter(result => result.error)))

@@ -2,6 +2,10 @@
 const { $gsap: gsap, $SplitText: SplitText } = useNuxtApp()
 const { locale, t } = useI18n()
 const localePath = useLocalePath()
+const sharedEntry = useLandingTransition().value.phase !== 'idle'
+const skipLocalEntry = sharedEntry || (import.meta.client && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+const heroRoot = ref<HTMLElement | null>(null)
+let animationContext: ReturnType<typeof gsap.context> | undefined
 
 const { data: uiItems } = await useAsyncData(`home-ui-${locale.value}`, () => {
   return queryLocalizedContentList('ui', locale.value)
@@ -23,29 +27,30 @@ const categories = computed(() => ['UI', 'Animation'].map(category => ({
 })))
 
 onMounted(() => {
-  const herodescription = new SplitText('.herodescription', {
-    type: 'lines, chars'
-  })
-
-  const t1 = gsap.timeline()
-  t1
-    .from(
-      herodescription.chars,
-      {
-        yPercent: 100,
-        autoAlpha: 0,
-        stagger: 0.07,
-        duration: 0.7,
-        ease: 'power4.out'
-      }
-    )
+  if (skipLocalEntry || !heroRoot.value) return
+  const root = heroRoot.value
+  animationContext = gsap.context(() => {
+    const description = root.querySelector<HTMLElement>('.herodescription')
+    if (!description) return
+    const split = new SplitText(description, { type: 'lines, chars' })
+    gsap.from(split.chars, {
+      yPercent: 100,
+      autoAlpha: 0,
+      stagger: 0.07,
+      duration: 0.7,
+      ease: 'power4.out'
+    })
+    return () => split.revert()
+  }, root)
 })
+
+onBeforeUnmount(() => animationContext?.revert())
 </script>
 
 <template>
   <UPage>
     <Motion
-      :initial="{
+      :initial="skipLocalEntry ? false : {
         scale: 1.1,
         opacity: 0,
         filter: 'blur(20px)'
@@ -60,19 +65,21 @@ onMounted(() => {
         delay: 0.1
       }"
     >
-      <UPageHero
-        :title="hero.title"
-        :description="hero.description"
-        :ui="{
-          title: 'mx-0! text-left',
-          description: 'mx-0! text-left text-balance herodescription',
-          links: 'justify-start'
-        }"
-      />
+      <div ref="heroRoot">
+        <UPageHero
+          :title="hero.title"
+          :description="hero.description"
+          :ui="{
+            title: 'mx-0! text-left',
+            description: 'mx-0! text-left text-balance herodescription',
+            links: 'justify-start'
+          }"
+        />
+      </div>
     </Motion>
 
     <Motion
-      :initial="{
+      :initial="skipLocalEntry ? false : {
         scale: 1.1,
         opacity: 0,
         filter: 'blur(20px)'

@@ -35,20 +35,22 @@ const navLinks = computed<NavigationMenuItem[]>(() => [{
     <UContainer class="relative z-10 max-w-none! sm:border-x border-default pt-3 sm:pt-4">
       <AppHeader data-enter-group :links="navLinks" />
 
-      <UMain data-enter-group>
+      <UMain>
         <UPage>
           <template #left>
-            <UPageAside>
+            <UPageAside data-enter-group>
               <SidebarMusicPlayer />
             </UPageAside>
           </template>
 
           <!-- 页面组件保留自己的 UPage,用于组织当前页面内容 -->
-          <slot />
+          <div data-enter-group class="min-w-0">
+            <slot />
+          </div>
 
           <!-- 右侧栏: 时间仪表盘与作息时间流 -->
           <template #right>
-            <UPageAside>
+            <UPageAside data-enter-group>
               <SidebarTimeDashboard />
             </UPageAside>
           </template>

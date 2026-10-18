@@ -17,6 +17,10 @@ export function useEnter() {
     if (transition.value.phase !== 'idle') return
     const to = localePath(path)
     const sourcePage = pageRef.value
+    void preloadRouteComponents(to, router).catch(() => {})
+    if (router.resolve(to).meta.layout !== false) {
+      void import('~/layouts/default.vue').catch(() => {})
+    }
     if (!sourcePage || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       transition.value.phase = 'leaving'
       try {
@@ -65,7 +69,6 @@ export function useEnter() {
       await Promise.race([Promise.all(animations.map(animation => animation.finished)), interrupted])
       transition.value.phase = 'loading'
 
-      // Nuxt can resolve navigation before the new layout's Suspense has rendered.
       const rendered = new Promise<void>((resolve) => {
         cleanups.push(nuxt.hook('page:finish', () => {
           if (router.currentRoute.value.fullPath === target) resolve()
@@ -77,20 +80,58 @@ export function useEnter() {
       await Promise.race([Promise.all([navigation, rendered]), interrupted])
       await nextTick()
       const content = document.querySelector<HTMLElement>('[data-enter-root]')
-      const incoming = Array.from(content?.querySelectorAll<HTMLElement>('[data-enter-group]') ?? [])
-      if (incoming.length === 0 && content) {
-        const page = content.querySelector<HTMLElement>('main') ?? content
-        page.setAttribute('data-enter-group', '')
-        temporaryGroup = page
-        incoming.push(page)
-      }
-      transition.value.phase = 'entering'
-      await nextTick()
+      if (!content) throw new Error('目标页面容器不存在')
+
+      // page:finish may precede the asynchronous layout replacement on a cold visit.
+      const ready = new Promise<HTMLElement[]>((resolve, reject) => {
+        let readyFrame = 0
+        const collect = () => {
+          if (sourcePage.isConnected || router.currentRoute.value.fullPath !== target) return null
+          const page = content.querySelector<HTMLElement>('main')
+          if (!page?.isConnected || sourcePage.contains(page)) return null
+          const groups = Array.from(content.querySelectorAll<HTMLElement>('[data-enter-group]'))
+            .filter(group => group.isConnected && !sourcePage.contains(group))
+          return { page, groups }
+        }
+        const check = () => {
+          if (!collect()) return
+          cancelAnimationFrame(readyFrame)
+          readyFrame = requestAnimationFrame(() => {
+            const incoming = collect()
+            if (!incoming) return
+            observer.disconnect()
+            clearTimeout(timeout)
+            if (incoming.groups.length === 0) {
+              incoming.page.setAttribute('data-enter-group', '')
+              temporaryGroup = incoming.page
+              incoming.groups.push(incoming.page)
+            }
+            resolve(incoming.groups)
+          })
+        }
+        const observer = new MutationObserver(check)
+        observer.observe(content, { childList: true, subtree: true })
+        const timeout = window.setTimeout(() => reject(new Error('目标页面挂载超时')), 10000)
+        cleanups.push(() => {
+          observer.disconnect()
+          cancelAnimationFrame(readyFrame)
+          clearTimeout(timeout)
+        })
+        check()
+      })
+      const incoming = await Promise.race([ready, interrupted])
       const reveal = incoming.map((group, index) => group.animate([
         { opacity: 0, transform: 'translateY(28px)', filter: 'blur(10px)' },
         { opacity: 1, transform: 'translateY(0)', filter: 'blur(0px)' }
-      ], { duration: 1000, delay: 150 + index * 70, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }))
+      ], { duration: 1000, delay: index * 70, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }))
+      const backdrop = document.querySelector<HTMLElement>('[data-enter-backdrop]')
+      if (backdrop) {
+        reveal.push(backdrop.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: 900, delay: 200, easing: 'ease-in-out', fill: 'both'
+        }))
+      }
       animations.push(...reveal)
+      transition.value.phase = 'entering'
       await Promise.race([Promise.all(reveal.map(animation => animation.finished)), interrupted])
     } catch (error) {
       console.error('进入页面失败', error)

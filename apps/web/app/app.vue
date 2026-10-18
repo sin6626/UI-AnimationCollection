@@ -40,7 +40,6 @@ useHead(() => ({
 .landing-scene { background: #282a30; }
 .site-content { position: relative; z-index: 1; }
 [data-enter-phase="loading"] .site-content { visibility: hidden; }
-[data-enter-phase="entering"] [data-enter-group] { opacity: 0; }
 [data-enter-phase="leaving"] .site-content,
 [data-enter-phase="loading"] .site-content,
 [data-enter-phase="entering"] .site-content { pointer-events: none; }

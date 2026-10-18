@@ -228,7 +228,7 @@ onBeforeUnmount(() => dispose())
 </script>
 
 <template>
-  <div ref="host" class="landing-fluid" :data-state="state" aria-hidden="true" />
+  <div ref="host" class="landing-fluid" data-enter-backdrop :data-state="state" aria-hidden="true" />
 </template>
 
 <style>
@@ -240,6 +240,4 @@ onBeforeUnmount(() => dispose())
   background: #282a30;
 }
 .landing-fluid canvas { display: block; width: 100%; height: 100%; }
-[data-enter-phase="entering"] .landing-fluid { animation: landing-fluid-out 1s ease both; }
-@keyframes landing-fluid-out { from { opacity: 1; } to { opacity: 0; } }
 </style>

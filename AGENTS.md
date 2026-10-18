@@ -23,7 +23,8 @@
 
 - 首屏保留现有名片、天气和导航布局。`Shouping/FluidBackground.client.vue` 通过 `ClientOnly` 在应用层加载，只在首屏或进入过渡期间保留一个 WebGL Canvas。
 - `utils/landingFluid/fluid.ts` 与 `shaders.ts` 移植自 SelectedWork 的 GPU 流体求解器和背景 GLSL，保留 Simplex/FBM、速度和染料场、Bloom 与 Vignette。调色值使用线性颜色，不引入作品截图、粒子或音频逻辑。
-- `useEnter.ts` 的共享状态为 `idle/leaving/loading/entering` 与背景进度。首屏内容模糊淡出，等待 Nuxt `page:finish` 和导航完成，再让目标布局分组入场。背景持续到入场完成；取消和失败回到 idle。双开门及 Canvas 截图不再使用。
+- `useEnter.ts` 的共享状态为 `idle/leaving/loading/entering` 与背景进度。点击时并行预取目标页面与所需默认布局。首屏内容模糊淡出，等待 Nuxt `page:finish`、导航完成及真实目标 DOM 替换后，再让目标布局分组入场。DOM 就绪由稳定内容容器的 MutationObserver 判断，必须确认旧首屏断开连接、目标路由匹配且目标 main 已连接，下一帧复核后才收集动画元素；取消、失败及超时清理观察器与待执行帧。背景持续到入场完成；取消和失败回到 idle。双开门及 Canvas 截图不再使用。
+- 默认布局将 Header、左右侧栏、页面内容和 Footer 分为互不嵌套的入场组。从首屏进入首页时，在异步数据读取前快照全局过渡状态，跳过首页独立 Motion 和逐字入场；直接访问保留原效果并为 GSAP 设置局部作用域及卸载回收。目标内容动画装好后才解除隐藏，流体与内容在同次动画中重叠交接。
 - 背景在隐藏标签页停止计算，减少动态效果时只绘制静态帧，WebGL 初始化或上下文失败回到原纯色。卸载必须释放渲染循环、监听器、模拟纹理、材质及后期处理。
-- 浏览器检查包括首屏静置和鼠标扰动、Visit 与站内入口、慢加载和取消导航、返回首屏、移动端、英文路由、减少动态效果和 WebGL 降级。一次只运行一个必要服务和一个独立 headless Chromium，检查后回收本次启动的进程。
+- 浏览器检查必须分别覆盖全新浏览器首次进入、返回首屏后再次进入，并在 entering 期间检查动画目标是连接中的新页面 DOM、标题和列表逐渐可见且与背景重叠。还包括首屏静置和鼠标扰动、Visit 与站内入口、慢加载和取消导航、返回首屏、移动端、英文路由、减少动态效果和 WebGL 降级。一次只运行一个必要服务和一个独立 headless Chromium，检查后回收本次启动的进程。
 - 执行 `node apps/web/scripts/landing.browser.mjs`，通过 `PLAYWRIGHT_MODULE` 复用已有 Playwright、`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` 指定独立 Chromium、`TEST_BASE_URL` 指定已有开发服务。截图和结果写入 `.playwright-cli/landing-fluid`。慢加载检查拦截开发服务的页面模块，排除 Nuxt 的 `macro` 元数据请求。
