@@ -12,6 +12,6 @@ const { data } = await useAsyncData(`${route.path}-content`, () => {
     :title="data?.title"
     :description="data?.description"
   >
-    <SinAniDissolveReveal image-src="/Giorno.png" />
+    <SinAniDissolveReveal />
   </SinAniDemo>
 </template>

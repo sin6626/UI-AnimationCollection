@@ -54,16 +54,17 @@ let gsap: typeof import('gsap').default | undefined
 let tween: gsap.core.Tween | undefined
 let loopTimer: ReturnType<typeof setTimeout> | undefined
 let waitTimer: ReturnType<typeof setTimeout> | undefined
+let probe: HTMLImageElement | undefined
 // 噪声随机种子：每次重播加一，让颗粒图案变化
 let seed = 3
 
 /**
- * 起始截距：alpha = slope × noise + intercept。
- * noise 的 alpha 大致落在 0~1，取 intercept = -slope 时整块遮罩全黑（图片完全不可见），
- * 取 intercept ≈ -0.4 时绝大多数颗粒都已过阈值（图片几乎完全显现）。
+ * 起始与终态截距：alpha = slope × noise + intercept。
+ * noise 的 alpha 落在 0~1，取 intercept = -slope 时整块遮罩全黑（图片完全不可见），
+ * 取 intercept = 1 时在任意 contrast 下所有像素的 alpha 都达到 1（图片完全显现，无半透明残留）。
  */
 const startIntercept = computed(() => -props.contrast)
-const END_INTERCEPT = -0.4
+const END_INTERCEPT = 1
 // 用普通对象承载进度，避免依赖 gsap 对 SVG 属性名的解析
 const state = { progress: 0 }
 
@@ -89,6 +90,10 @@ function requestPlay() {
     return
   }
   playPending = true
+  if (waitTimer) {
+    clearTimeout(waitTimer)
+    waitTimer = undefined
+  }
   waitTimer = setTimeout(() => {
     playPending = false
     waitTimer = undefined
@@ -159,7 +164,7 @@ onMounted(() => {
 
   // 首屏图片可能在 hydration 之前就加载完毕，load 事件已经错过；
   // 额外探测一次，命中缓存时能立刻开播，不必干等超时兜底。
-  const probe = new Image()
+  probe = new Image()
   probe.onload = onImageSettled
   probe.onerror = onImageSettled
   probe.src = props.imageSrc
@@ -170,6 +175,11 @@ onMounted(() => {
 onUnmounted(() => {
   if (loopTimer) clearTimeout(loopTimer)
   if (waitTimer) clearTimeout(waitTimer)
+  if (probe) {
+    probe.onload = null
+    probe.onerror = null
+    probe = undefined
+  }
   tween?.kill()
 })
 </script>
