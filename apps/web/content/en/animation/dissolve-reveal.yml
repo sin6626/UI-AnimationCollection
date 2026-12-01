@@ -1,0 +1,6 @@
+title: "DissolveReveal: a noise-dissolve reveal animation"
+navTitle: "Noise Dissolve"
+navIcon: "ri:blur-off-line"
+date: "2026-12-01"
+src: "/DissolveReveal.png"
+description: "An SVG feTurbulence field is thresholded by feComponentTransfer into random grains that mask the image. Tweening a single intercept value makes the picture condense out of a soft blurred ghost in blocks, with naturally irregular edges — a richer transition than a plain fade."

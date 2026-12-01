@@ -1,0 +1,6 @@
+title: "DissolveReveal 噪声溶解揭示动画"
+navTitle: "噪声溶解"
+navIcon: "ri:blur-off-line"
+date: "2026-12-01"
+src: "/DissolveReveal.png"
+description: "用 SVG 的 feTurbulence 生成分形噪声，再用 feComponentTransfer 把噪声二值化成随机颗粒，作为图像的遮罩。只补间一个 intercept 值，画面就成块地从雾状底影里凝聚出来，边缘天然不规则，比普通淡入更有质感。"
